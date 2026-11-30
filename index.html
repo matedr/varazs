@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Varázsvillantó – Olvasásgyakorló</title>
+<style>
+  :root {
+    --bg: #1a1b26;
+    --panel: #24283b;
+    --line: #565f89;
+    --gold: #e0af68;
+    --orange: #ff9e64;
+    --blue: #7aa2f7;
+    --green: #9ece6a;
+    --red: #f7768e;
+    --text: #c0caf5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+    background: var(--bg);
+    color: var(--gold);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+  .container {
+    background: var(--panel);
+    border: 2px solid var(--gold);
+    border-radius: 15px;
+    padding: 30px;
+    max-width: 680px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    text-align: center;
+  }
+  h1 { margin: 0 0 6px; color: var(--orange); font-size: 28px; }
+  .sub { color: var(--text); font-size: 14px; margin: 0 0 18px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 15px; justify-content: center;
+    margin-bottom: 20px; background: #1f2335; padding: 15px; border-radius: 10px;
+  }
+  label { color: var(--text); font-size: 14px; display: flex; flex-direction: column;
+          align-items: flex-start; gap: 5px; text-align: left; }
+  select, input[type="text"], input[type="number"] {
+    padding: 8px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--panel); color: #fff; font-size: 15px;
+  }
+  button {
+    background: var(--gold); color: var(--bg); border: none; padding: 12px 24px;
+    font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer;
+    transition: transform .1s, background-color .2s;
+  }
+  button:hover { background: var(--orange); }
+  button:active { transform: scale(.97); }
+  .secondary { background: var(--blue); }
+  .small { font-size: 13px; padding: 8px 14px; }
+  #game-area { display: none; flex-direction: column; align-items: center; }
+  .stats { display: flex; justify-content: space-between; width: 100%;
+           font-size: 18px; color: var(--blue); margin-bottom: 18px; font-weight: bold; }
+  #flash-box {
+    width: 100%; height: 130px; background: #16161e;
+    border: 2px dashed var(--line); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px; font-weight: bold; color: #fff; letter-spacing: 2px;
+    margin-bottom: 18px; user-select: none; padding: 8px; text-align: center;
+  }
+  #answer-input {
+    width: 80%; padding: 12px; font-size: 22px; text-align: center;
+    border-radius: 8px; border: 2px solid var(--blue); background: #1f2335;
+    color: #fff; margin-bottom: 12px; outline: none;
+  }
+  #answer-input:disabled { opacity: .4; }
+  #feedback { min-height: 30px; font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+  .correct { color: var(--green); }
+  .wrong { color: var(--red); }
+  .hint { font-size: 12px; color: var(--line); margin-top: 8px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #status { color: var(--red); font-size: 14px; min-height: 20px; margin-bottom: 10px; }
+
+  /* --- előzmények --- */
+  details.history {
+    margin-top: 22px; background: #1f2335; border-radius: 10px;
+    padding: 12px 15px; text-align: left;
+  }
+  details.history summary {
+    cursor: pointer; color: var(--blue); font-weight: bold; font-size: 15px;
+    list-style: none;
+  }
+  details.history summary::-webkit-details-marker { display: none; }
+  details.history summary::before { content: "▸ "; }
+  details.history[open] summary::before { content: "▾ "; }
+  table.hist { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  table.hist th, table.hist td {
+    padding: 6px 5px; border-bottom: 1px solid #2f3549; color: var(--text); text-align: center;
+  }
+  table.hist th { color: var(--blue); font-size: 12px; text-transform: uppercase; }
+  table.hist td.pont { color: var(--green); font-weight: bold; }
+  table.hist td.datum { font-size: 12px; color: var(--line); }
+  .hist-empty { color: var(--line); font-size: 13px; margin-top: 10px; }
+  .hist-actions { margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚡ Varázsvillantó ⚡</h1>
+  <p class="sub">A szó felvillan, majd eltűnik. Írd be minél gyorsabban, mit láttál!</p>
+
+  <div id="setup-area">
+    <div class="controls">
+      <label>Játékos neve:
+        <input type="text" id="player-name" placeholder="pl. Dávid" style="width: 140px;" maxlength="20">
+      </label>
+      <label>Villantás ideje:
+        <select id="flash-duration">
+          <option value="2000">2,0 mp (Kezdő)</option>
+          <option value="1500">1,5 mp</option>
+          <option value="1000" selected>1,0 mp (Haladó)</option>
+          <option value="600">0,6 mp (Gyors)</option>
+          <option value="350">0,35 mp (Varázsló)</option>
+        </select>
+      </label>
+      <label>Szavak hossza:
+        <select id="word-length">
+          <option value="rovid" selected>Rövid (2–5 betű)</option>
+          <option value="kozepes">Közepes (6–8 betű)</option>
+          <option value="hosszu">Hosszú (9+ betű)</option>
+          <option value="vegyes">Vegyes (mind)</option>
+        </select>
+      </label>
+      <label>Körök száma:
+        <input type="number" id="round-count" value="10" min="5" max="50" style="width: 70px;">
+      </label>
+    </div>
+    <div id="status"></div>
+    <button onclick="startGame()">Játék indítása</button>
+    <div class="hint">A szólista a 4. fejezetből (A Foltozott Üst) készült.</div>
+
+    <details class="history" id="history-box">
+      <summary>Korábbi játékok</summary>
+      <div id="history-body"></div>
+    </details>
+  </div>
+
+  <div id="game-area">
+    <div class="stats">
+      <span id="progress">Szó: 1 / 10</span>
+      <span id="score">Pontszám: 0</span>
+    </div>
+    <div id="flash-box">Készülj...</div>
+    <input type="text" id="answer-input" placeholder="Írd be a szót..." autocomplete="off" autocapitalize="off" disabled>
+    <div id="feedback"></div>
+    <div class="row">
+      <button id="next-btn" onclick="checkAnswer()" style="display:none;">Ellenőrzés (Enter)</button>
+      <button id="restart-btn" class="secondary" onclick="resetGame()" style="display:none;">Új játék</button>
+    </div>
+    <div class="hint">A kis- és nagybetű nem számít — az ékezetek igen.</div>
+  </div>
+</div>
+
+<script>
+// A szólista a data/output/ mappában van, ezért egy mappával feljebb kell nézni.
+// Live Serverrel ez elérhető; file:// alatt a böngésző tiltja a betöltést.
+const WORDS_URL = "data/output/words.json";
+const STORAGE_KEY = "varazsvillanto_history_v1";
+
+let pool = {};
+let words = [];
+let currentWord = "";
+let currentIndex = 0;
+let totalRounds = 10;
+let score = 0;
+let correctCount = 0;
+let combo = 0;
+let flashDuration = 1000;
+let startTime = 0;
+let canAnswer = false;
+let timerId = null;
+let session = null;   // az aktuális játék adatai
+
+const inputEl = document.getElementById("answer-input");
+const flashBox = document.getElementById("flash-box");
+const feedbackEl = document.getElementById("feedback");
+const statusEl = document.getElementById("status");
+
+// --- szólista betöltése ---
+async function loadWords() {
+  try {
+    const res = await fetch(WORDS_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    pool = await res.json();
+  } catch (e) {
+    statusEl.textContent = "Nem sikerült betölteni a szólistát (" + WORDS_URL + "). Indítsd Live Serverrel, ne file://-ból.";
+    throw e;
+  }
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pickWords(filter, n) {
+  let list;
+  if (filter === "vegyes") {
+    list = [...(pool.rovid || []), ...(pool.kozepes || []), ...(pool.hosszu || [])];
+  } else {
+    list = [...(pool[filter] || [])];
+  }
+  shuffle(list);
+  return list.slice(0, n);
+}
+
+// ---------------------------------------------------------------- mentés
+function readHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeHistory(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (e) {
+    statusEl.textContent = "A böngésző nem engedte elmenteni az eredményt.";
+  }
+}
+
+function saveSession() {
+  if (!session) return;
+  const list = readHistory();
+  list.push(session);
+  writeHistory(list);
+  renderHistory();
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "–";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// ---------------------------------------------------------------- előzmények
+function renderHistory() {
+  const body = document.getElementById("history-body");
+  const list = readHistory().slice().reverse();   // legutóbbi elöl
+
+  if (!list.length) {
+    body.innerHTML = '<p class="hist-empty">Még nincs mentett játék.</p>';
+    return;
+  }
+
+  const rows = list.map((s) => `
+    <tr>
+      <td class="datum">${formatDate(s.datum)}</td>
+      <td>${s.nev || "–"}</td>
+      <td>${s.sav || "–"}</td>
+      <td>${s.helyes} / ${s.korok}</td>
+      <td class="pont">${s.pont}</td>
+    </tr>`).join("");
+
+  body.innerHTML = `
+    <table class="hist">
+      <thead>
+        <tr><th>Dátum</th><th>Játékos</th><th>Sáv</th><th>Helyes</th><th>Pont</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="hist-actions">
+      <button class="small secondary" onclick="showBest()">Legjobb eredmény</button>
+      <button class="small" onclick="clearHistory()">Előzmények törlése</button>
+    </div>`;
+}
+
+function showBest() {
+  const list = readHistory();
+  if (!list.length) return;
+  const best = list.reduce((a, b) => (b.pont > a.pont ? b : a));
+  statusEl.style.color = "var(--green)";
+  statusEl.textContent =
+    `Legjobb: ${best.nev || "névtelen"} – ${best.pont} pont (${best.helyes}/${best.korok}, ${formatDate(best.datum)})`;
+}
+
+function clearHistory() {
+  if (!confirm("Biztosan törlöd az összes mentett eredményt?")) return;
+  writeHistory([]);
+  renderHistory();
+  statusEl.textContent = "";
+  statusEl.style.color = "var(--red)";
+}
+
+// ---------------------------------------------------------------- játék
+const SAV_NEV = { rovid: "Rövid", kozepes: "Közepes", hosszu: "Hosszú", vegyes: "Vegyes" };
+
+function startGame() {
+  const filter = document.getElementById("word-length").value;
+  flashDuration = parseInt(document.getElementById("flash-duration").value, 10);
+  totalRounds = parseInt(document.getElementById("round-count").value, 10);
+  const nev = document.getElementById("player-name").value.trim();
+
+  words = pickWords(filter, totalRounds);
+  if (words.length < 3) {
+    statusEl.textContent = "Túl kevés szó ebben a sávban. Válassz másikat.";
+    return;
+  }
+  totalRounds = words.length;
+
+  currentIndex = 0;
+  score = 0;
+  correctCount = 0;
+  combo = 0;
+  session = {
+    nev: nev,
+    sav: SAV_NEV[filter] || filter,
+    korok: totalRounds,
+    helyes: 0,
+    pont: 0,
+    villantas_ms: flashDuration,
+    datum: new Date().toISOString(),
+  };
+
+  document.getElementById("setup-area").style.display = "none";
+  document.getElementById("game-area").style.display = "flex";
+  document.getElementById("next-btn").style.display = "inline-block";
+  document.getElementById("restart-btn").style.display = "none";
+  statusEl.textContent = "";
+  feedbackEl.textContent = "";
+
+  updateStats();
+  nextTurn();
+}
+
+function nextTurn() {
+  if (currentIndex >= totalRounds) { endGame(); return; }
+
+  canAnswer = false;
+  clearTimeout(timerId);
+  inputEl.value = "";
+  inputEl.disabled = true;
+  feedbackEl.textContent = "";
+  feedbackEl.className = "";
+  currentWord = words[currentIndex];
+  updateStats();
+
+  flashBox.textContent = "Figyelj...";
+  flashBox.style.color = "#565f89";
+
+  timerId = setTimeout(() => {
+    flashBox.textContent = currentWord;
+    flashBox.style.color = "#ffffff";
+
+    timerId = setTimeout(() => {
+      flashBox.textContent = "???";
+      flashBox.style.color = "#565f89";
+      inputEl.disabled = false;
+      inputEl.focus();
+      canAnswer = true;
+      startTime = Date.now();
+    }, flashDuration);
+  }, 700);
+}
+
+function normalize(s) {
+  return s.trim().toLowerCase();
+}
+
+function checkAnswer() {
+  if (!canAnswer) return;
+  canAnswer = false;
+  inputEl.disabled = true;
+
+  const userAnswer = inputEl.value;
+  const timeTaken = (Date.now() - startTime) / 1000;
+
+  if (normalize(userAnswer) === normalize(currentWord)) {
+    correctCount++;
+    combo++;
+    const speedBonus = Math.max(0, Math.round((5 - timeTaken) * 10));
+    const comboBonus = Math.min(combo - 1, 5) * 20;
+    const roundPoints = 50 + speedBonus + comboBonus;
+    score += roundPoints;
+
+    feedbackEl.className = "correct";
+    feedbackEl.textContent =
+      `Helyes! +${roundPoints} pont (${timeTaken.toFixed(1)} mp)` +
+      (combo > 1 ? ` · ${combo} egymás után!` : "");
+  } else {
+    combo = 0;
+    feedbackEl.className = "wrong";
+    feedbackEl.textContent = `Hoppá! A helyes szó ez volt: ${currentWord}`;
+  }
+
+  currentIndex++;
+  updateStats();
+  timerId = setTimeout(nextTurn, 1500);
+}
+
+function updateStats() {
+  document.getElementById("progress").textContent =
+    `Szó: ${Math.min(currentIndex + 1, totalRounds)} / ${totalRounds}`;
+  document.getElementById("score").textContent = `Pontszám: ${score}`;
+}
+
+function endGame() {
+  flashBox.textContent = "Vége!";
+  flashBox.style.color = "#9ece6a";
+  const pct = Math.round((correctCount / totalRounds) * 100);
+  feedbackEl.className = "correct";
+  feedbackEl.textContent = `${correctCount}/${totalRounds} helyes (${pct}%) · ${score} pont`;
+  document.getElementById("next-btn").style.display = "none";
+  document.getElementById("restart-btn").style.display = "inline-block";
+  inputEl.disabled = true;
+
+  if (session) {
+    session.helyes = correctCount;
+    session.pont = score;
+    session.datum = new Date().toISOString();
+    saveSession();
+  }
+}
+
+function resetGame() {
+  clearTimeout(timerId);
+  document.getElementById("game-area").style.display = "none";
+  document.getElementById("setup-area").style.display = "block";
+  statusEl.textContent = "";
+  statusEl.style.color = "var(--red)";
+}
+
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && canAnswer) { e.preventDefault(); checkAnswer(); }
+});
+
+renderHistory();
+loadWords().catch(() => {});
+</script>
+</body>
+</html>

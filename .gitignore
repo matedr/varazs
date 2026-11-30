@@ -1,0 +1,30 @@
+# Python - generalt tartalom
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtualis kornyezetek
+.venv/
+venv/
+
+# Nyers forras – kizarva
+data/input/
+books/
+
+# Futasi eredmenyek – kizarva, DE a jatek bemenete marad
+data/output/*
+!data/output/words.json
+
+# Naplok (fajl es mappa)
+*.log
+log/
+
+# IDE
+.idea/
+.vscode/
+
+# Nagy binarisok, amiket nem akarunk a repoba - biztos, ami ...
+*.pdf
+*.epub
