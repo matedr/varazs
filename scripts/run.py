@@ -18,9 +18,11 @@ sys.path.insert(0, str(GYOKER))
 
 from src.load import forras_beolvas                       # noqa: E402
 from src.process import (                                 # noqa: E402
+    POTTER_SZAVAK,
     fejezetcim_levagas,
     gyanus_maradvanyok,
     savok,
+    sulyoz,
     szavak,
     szokoz_javitas,
 )
@@ -32,6 +34,9 @@ ALAP_KI = GYOKER / "data" / "output" / "words.json"
 # A negyedik fejezet a 18. oldalon kezdődik, az ötödik a 25-en.
 ALAP_KEZD, ALAP_VEG = 18, 24
 
+# A fejezet címe — a cím szavai súlyozva kerülnek a listába.
+FEJEZET_CIM = ["foltozott", "üst"]
+
 
 def felepites(ut: Path, kezd: int | None, veg: int | None) -> dict:
     """A teljes feldolgozás: beolvasás -> tisztítás -> sávok -> szótár."""
@@ -39,7 +44,17 @@ def felepites(ut: Path, kezd: int | None, veg: int | None) -> dict:
     tiszta = szokoz_javitas(fejezetcim_levagas(nyers))
 
     lista = szavak(tiszta)
-    s = savok(lista)
+
+    # a fejezetcím szavai akkor is bekerüljenek, ha a törzsben nem voltak
+    for cim in FEJEZET_CIM:
+        if cim not in lista:
+            lista.append(cim)
+
+    # a Potter-szavak közül csak azok, amik tényleg előfordulnak
+    jelen = sorted(s for s in lista if s in POTTER_SZAVAK)
+
+    # súlyozás: a kiemelt szavak többször szerepelnek a húzásnál
+    s = savok(sulyoz(lista))
 
     maradvany = gyanus_maradvanyok(tiszta)
     if maradvany:
@@ -50,7 +65,11 @@ def felepites(ut: Path, kezd: int | None, veg: int | None) -> dict:
     return szotar(
         s,
         forras=(f"{ut.name} – {kezd}.–{veg}. oldal" if kezd else ut.name),
-        meta={"oldalak": [kezd, veg] if kezd else None},
+        meta={
+            "oldalak": [kezd, veg] if kezd else None,
+            "fejezet_cim": FEJEZET_CIM,
+            "potter_szavak": jelen,
+        },
     )
 
 
@@ -72,6 +91,7 @@ def main() -> int:
 
     ut = mentes(args.kimenet, adat)
     print(statisztika(adat))
+    print(f"Potter-szavak a fejezetben: {', '.join(adat['potter_szavak'])}")
     print(f"kész: {ut}")
     return 0
 

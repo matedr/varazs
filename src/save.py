@@ -48,6 +48,5 @@ def statisztika(adat: dict) -> str:
     for nev in ("rovid", "kozepes", "hosszu"):
         v = adat.get(nev, [])
         minta = ", ".join(v[:6])
-        sorok.append(f"  {nev:8s} {len(v):4d}  pl: {minta}")
-    osszes = sum(len(adat.get(n, [])) for n in ("rovid", "kozepes", "hosszu"))
-    return f"összes egyedi szó: {osszes}\n" + "\n".join(sorok)
+        sorok.append(f"  {nev:8s} {len(v):4d}  {minta}")
+    return "\n".join(sorok) + "\n  (a darabszám a súlyozást is tartalmazza)"

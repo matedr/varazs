@@ -13,6 +13,10 @@ import re
 BETU = "A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű"
 SZO_RE = re.compile(rf"[{BETU}]+")
 
+# Magyar magánhangzók. Ha egy szóban egy sincs, az biztosan nem magyar szó
+# (mr, mrs, ms, dr, st és társaik) — ezek kiesnek.
+MAGANHANGZO = set("aáeéiíoóöőuúüű")
+
 # A PDF-ből kinyert szövegben előforduló tipikus szóköz-hibák.
 # Bal oldal: ahogy a PDF-ben van. Jobb oldal: a helyes alak.
 SZOKOZ_HIBAK = {
@@ -20,11 +24,26 @@ SZOKOZ_HIBAK = {
     "abszol útra": "abszolútra",
 }
 
-# Szavak, amiket nem akarunk a listában (fejezetcím, tipográfiai zaj).
+# Csak a fejezet megjelölése esik ki — a fejezetCÍM szavai nem,
+# azokat inkább súlyozzuk (lásd SULYOZOTT alább).
 ZAJ = {
-    "negyedik", "fejezet", "foltozott", "üst",
+    "negyedik", "fejezet",
     "oldal", "kötet", "kiadás",
 }
+
+# Jellegzetesen varázsvilági szavak. Amelyik közülük előfordul a
+# fejezetben, azt a szólista többször tartalmazza, így gyakrabban kerül
+# elő a játékban. A kis-nagybetű nem számít (a szöveg kisbetűs).
+POTTER_SZAVAK = {
+    "varázspálca", "varázsló", "varázslat", "boszorkány", "mugli",
+    "seprű", "üst", "pergamen", "lúdtoll", "tinta", "bagoly",
+    "talár", "roxfort", "roxmorts", "griffendél", "mardekár",
+    "hugrabug", "hollóhát", "kviddics", "cikesz", "galleon",
+    "sarló", "knút", "varázsige", "bűbáj", "foltozott", "üstökös",
+}
+
+# Ennyivel kerül be többször egy súlyozott szó (1 = nincs súlyozás).
+SULY = 4
 
 # A sávok alsó/felső korlátai betűszámban.
 SAV_HATAROK = {
@@ -52,10 +71,13 @@ def szokoz_javitas(szoveg: str) -> str:
 
 
 def fejezetcim_levagas(szoveg: str) -> str:
-    """A fejezetcím és az alcím eltávolítása a szöveg elejéről."""
-    for cim in ("Negyedik fejezet", "A Foltozott Üst"):
-        szoveg = szoveg.replace(cim, " ")
-    return szoveg
+    """A fejezetcím megjelölésének eltávolítása a szöveg elejéről."""
+    return szoveg.replace("Negyedik fejezet", " ")
+
+
+def van_maganhangzo(szo: str) -> bool:
+    """Van-e a szóban magyar magánhangzó."""
+    return any(betu in MAGANHANGZO for betu in szo)
 
 
 def szavak(szoveg: str, egyedi: bool = True) -> list[str]:
@@ -73,11 +95,27 @@ def szavak(szoveg: str, egyedi: bool = True) -> list[str]:
             continue
         if szo in ZAJ:
             continue
+        if not van_maganhangzo(szo):
+            continue
         if egyedi:
             if szo in latott:
                 continue
             latott.add(szo)
         eredmeny.append(szo)
+    return eredmeny
+
+
+def sulyoz(lista: list[str]) -> list[str]:
+    """A Potter-szavak és a fejezetcím szavai többszörözés a listában.
+
+    A szólista sorrendjét nem bántjuk; csak megismételjük a kiemelt
+    szavakat, így a játék véletlen húzásánál nagyobb eséllyel jönnek elő.
+    """
+    eredmeny: list[str] = []
+    for szo in lista:
+        eredmeny.append(szo)
+        if szo in POTTER_SZAVAK:
+            eredmeny.extend([szo] * (SULY - 1))
     return eredmeny
 
 
