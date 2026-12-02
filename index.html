@@ -127,11 +127,11 @@
           <option value="350">0,35 mp – Tűzvillám</option>
         </select>
       </label>
-      <label>Szavak hossza:
+      <label>Szavak hossza (gyerek):
         <select id="word-length">
-          <option value="rovid" selected>Rövid (2–5 betű)</option>
-          <option value="kozepes">Közepes (6–8 betű)</option>
-          <option value="hosszu">Hosszú (9+ betű)</option>
+          <option value="rovid" selected>Ron – rövid (2–5 betű)</option>
+          <option value="kozepes">Harry – közepes (6–8 betű)</option>
+          <option value="hosszu">Longbottom – hosszú (9+ betű)</option>
           <option value="vegyes">Vegyes (mind)</option>
         </select>
       </label>
@@ -307,7 +307,7 @@ function clearHistory() {
 }
 
 // ---------------------------------------------------------------- játék
-const SAV_NEV = { rovid: "Rövid", kozepes: "Közepes", hosszu: "Hosszú", vegyes: "Vegyes" };
+const SAV_NEV = { rovid: "Ron", kozepes: "Harry", hosszu: "Longbottom", vegyes: "Vegyes" };
 
 function startGame() {
   const filter = document.getElementById("word-length").value;
