@@ -59,6 +59,8 @@
   button:hover { background: var(--orange); }
   button:active { transform: scale(.97); }
   .secondary { background: var(--blue); }
+  .quit { background: #3b4261; color: var(--text); }
+  .quit:hover { background: var(--red); color: #fff; }
   .small { font-size: 13px; padding: 8px 14px; }
   #game-area { display: none; flex-direction: column; align-items: center; }
   .stats { display: flex; justify-content: space-between; width: 100%;
@@ -116,13 +118,13 @@
       <label>Játékos neve:
         <input type="text" id="player-name" placeholder="pl. Dávid" style="width: 140px;" maxlength="20">
       </label>
-      <label>Villantás ideje:
+      <label>Villantás ideje (seprű):
         <select id="flash-duration">
-          <option value="2000">2,0 mp (Kezdő)</option>
-          <option value="1500">1,5 mp</option>
-          <option value="1000" selected>1,0 mp (Haladó)</option>
-          <option value="600">0,6 mp (Gyors)</option>
-          <option value="350">0,35 mp (Varázsló)</option>
+          <option value="2000">2,0 mp – Jólsep-R 11</option>
+          <option value="1500">1,5 mp – Kométa 260</option>
+          <option value="1000" selected>1,0 mp – Nimbus 2002</option>
+          <option value="600">0,6 mp – Nimbus 2001</option>
+          <option value="350">0,35 mp – Tűzvillám</option>
         </select>
       </label>
       <label>Szavak hossza:
@@ -158,6 +160,7 @@
     <div class="row">
       <button id="next-btn" onclick="checkAnswer()" style="display:none;">Ellenőrzés (Enter)</button>
       <button id="restart-btn" class="secondary" onclick="resetGame()" style="display:none;">Új játék</button>
+      <button id="quit-btn" class="small quit" onclick="quitGame()" style="display:none;">Kilépés (Esc)</button>
     </div>
     <div class="hint">A kis- és nagybetű nem számít — az ékezetek igen.</div>
   </div>
@@ -337,6 +340,7 @@ function startGame() {
   document.getElementById("game-area").style.display = "flex";
   document.getElementById("next-btn").style.display = "inline-block";
   document.getElementById("restart-btn").style.display = "none";
+  document.getElementById("quit-btn").style.display = "inline-block";
   statusEl.textContent = "";
   feedbackEl.textContent = "";
 
@@ -423,6 +427,7 @@ function endGame() {
   feedbackEl.textContent = `${correctCount}/${totalRounds} helyes (${pct}%) · ${score} pont`;
   document.getElementById("next-btn").style.display = "none";
   document.getElementById("restart-btn").style.display = "inline-block";
+  document.getElementById("quit-btn").style.display = "inline-block";
   inputEl.disabled = true;
 
   if (session) {
@@ -439,10 +444,43 @@ function resetGame() {
   document.getElementById("setup-area").style.display = "block";
   statusEl.textContent = "";
   statusEl.style.color = "var(--red)";
+  document.getElementById("quit-btn").style.display = "none";
+}
+
+// Kilépés a futó játékból — a timer is leáll, hogy ne villanjon tovább.
+// Ha volt már legalább egy megválaszolt kör, az eredményt elmentjük.
+function quitGame() {
+  clearTimeout(timerId);
+  canAnswer = false;
+  inputEl.disabled = true;
+
+  if (session && currentIndex > 0) {
+    session.helyes = correctCount;
+    session.pont = score;
+    session.korok = currentIndex;
+    session.megszakitva = true;
+    session.datum = new Date().toISOString();
+    saveSession();
+  }
+
+  session = null;
+  document.getElementById("game-area").style.display = "none";
+  document.getElementById("setup-area").style.display = "block";
+  document.getElementById("quit-btn").style.display = "none";
+  statusEl.style.color = "var(--blue)";
+  statusEl.textContent =
+    currentIndex > 0 ? `${currentIndex} kör mentve. Kiléptél a játékból.` : "";
 }
 
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && canAnswer) { e.preventDefault(); checkAnswer(); }
+});
+
+// Esc bárhonnan kilép a játékból (a beállítás képernyőn nem csinál semmit)
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const jatekban = document.getElementById("game-area").style.display !== "none";
+  if (jatekban) { e.preventDefault(); quitGame(); }
 });
 
 renderHistory();
