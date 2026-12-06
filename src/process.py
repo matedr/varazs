@@ -17,23 +17,32 @@ SZO_RE = re.compile(rf"[{BETU}]+")
 # (mr, mrs, ms, dr, st és társaik) — ezek kiesnek.
 MAGANHANGZO = set("aáeéiíoóöőuúüű")
 
-# A PDF-ből kinyert szövegben előforduló tipikus szóköz-hibák.
-# Bal oldal: ahogy a PDF-ben van. Jobb oldal: a helyes alak.
-SZOKOZ_HIBAK = {
-    "abszol út": "abszolút",
-    "abszol útra": "abszolútra",
+# --- PDF-kinyerési hibák javítása -------------------------------------------
+# A PDF a karaktereket pozíció szerint rakja le, ezért időnként extra
+# szóköz kerül egy összetett szó belsejébe. Bal oldal: ahogy a PDF-ben
+# van. Jobb oldal: a helyes alak. Ez CSAK gépi hibajavítás — a könyv
+# saját szóhasználatát nem érinti.
+SZOKOZ_HIBAK: dict[str, str] = {
+    # ide kerülnek a PDF-ből kinyert hibás alakok, ha előkerülnek
+}
+
+# --- könyv-specifikus szócserék ---------------------------------------------
+# Ami nem PDF-hiba, hanem a szöveg sajátossága (fordítói szójáték,
+# következetesen használt alak). Külön tábla, mert könyvenként eltér.
+KONYV_CSEREK: dict[str, str] = {
+    # 3. könyv: az "Abszol út" kocsmanév az Absolut vodka paródiája,
+    # a 3. könyv szövegében "abszolút" alakban áll.
+    "abszolút": "abszol út",
 }
 
 # Csak a fejezet megjelölése esik ki — a fejezetCÍM szavai nem,
-# azokat inkább súlyozzuk (lásd SULYOZOTT alább).
+# azokat inkább súlyozzuk.
 ZAJ = {
     "negyedik", "fejezet",
     "oldal", "kötet", "kiadás",
 }
 
-# Jellegzetesen varázsvilági szavak. Amelyik közülük előfordul a
-# fejezetben, azt a szólista többször tartalmazza, így gyakrabban kerül
-# elő a játékban. A kis-nagybetű nem számít (a szöveg kisbetűs).
+# Jellegzetesen varázsvilági (tárgyi) szavak — nagyobb súllyal.
 POTTER_SZAVAK = {
     "varázspálca", "varázsló", "varázslat", "boszorkány", "mugli",
     "seprű", "üst", "pergamen", "lúdtoll", "tinta", "bagoly",
@@ -42,8 +51,23 @@ POTTER_SZAVAK = {
     "sarló", "knút", "varázsige", "bűbáj", "foltozott", "üstökös",
 }
 
-# Ennyivel kerül be többször egy súlyozott szó (1 = nincs súlyozás).
-SULY = 4
+# Szereplőnevek — kisebb súllyal, de gyakrabban elő, hogy kedvet adjanak.
+# A halmaz kisbetűs, mert a szólista is kisbetűs; a deklarációt a
+# .lower() végzi, ezért Nagybetűvel írhatók a könnyebb olvashatóságért.
+POTTER_NEVEK = {s.lower() for s in {
+    "Harry", "Harrynek", "Harrynél", "Harryt", "Harryért", "Harryre",
+    "Harryvel", "Harrytől", "Harryben", "Harryhez", "Harryból", "Harryról",
+    "Ron", "Ronnak", "Ront", "Ronnal", "Ronnál", "Ronért", "Ronhoz",
+    "Rontól", "Ronról",
+    "Hermione", "Hermionét", "Hermionénak", "Hermionéval", "Hermionénál",
+    "Hermionéért", "Hermionétól", "Hermionéról",
+    "Hagrid", "Hagridot", "Hagridnak", "Hagriddal", "Hagridnál",
+    "Hagridért", "Hagridtól", "Hagridról",
+}}
+
+# Két súly: a tárgyi szavak erősebben, a nevek gyengébben.
+SULY_POTTER = 4
+SULY_NEV = 2
 
 # A sávok alsó/felső korlátai betűszámban.
 SAV_HATAROK = {
@@ -53,20 +77,26 @@ SAV_HATAROK = {
 }
 
 
-def szokoz_javitas(szoveg: str) -> str:
-    """A PDF tipikus szóköz-hibáinak javítása egész szóra illesztve.
+def _csere(szoveg: str, tabla: dict[str, str]) -> str:
+    """Egy csere-tábla alkalmazása egész szóra illesztve.
 
     A hosszabb kulcsot előbb cseréljük, hogy a rövidebb ne egye meg a
-    hosszabb elejét.
+    hosszabb elejét. A határok miatt nem vág félbe szavakat.
     """
-    for hibas in sorted(SZOKOZ_HIBAK, key=len, reverse=True):
-        helyes = SZOKOZ_HIBAK[hibas]
+    for kulcs in sorted(tabla, key=len, reverse=True):
         szoveg = re.sub(
-            rf"\b{re.escape(hibas)}\b",
-            helyes,
+            rf"\b{re.escape(kulcs)}\b",
+            tabla[kulcs],
             szoveg,
             flags=re.IGNORECASE,
         )
+    return szoveg
+
+
+def szokoz_javitas(szoveg: str) -> str:
+    """PDF-kinyerési hibák és könyv-specifikus cserék alkalmazása."""
+    szoveg = _csere(szoveg, SZOKOZ_HIBAK)
+    szoveg = _csere(szoveg, KONYV_CSEREK)
     return szoveg
 
 
@@ -81,11 +111,7 @@ def van_maganhangzo(szo: str) -> bool:
 
 
 def szavak(szoveg: str, egyedi: bool = True) -> list[str]:
-    """A szöveg szavai kisbetűvel, csak betűkből álló tokenek.
-
-    A sorrend megmarad (első előfordulás szerint), a duplikátumok
-    kiesnek, ha az egyedi be van kapcsolva.
-    """
+    """A szöveg szavai kisbetűvel, csak betűkből álló tokenek."""
     talalatok = SZO_RE.findall(szoveg.lower())
 
     latott: set[str] = set()
@@ -106,16 +132,14 @@ def szavak(szoveg: str, egyedi: bool = True) -> list[str]:
 
 
 def sulyoz(lista: list[str]) -> list[str]:
-    """A Potter-szavak és a fejezetcím szavai többszörözés a listában.
-
-    A szólista sorrendjét nem bántjuk; csak megismételjük a kiemelt
-    szavakat, így a játék véletlen húzásánál nagyobb eséllyel jönnek elő.
-    """
+    """A kiemelt szavak többszörözése: tárgyi szavak erősebben, nevek gyengébben."""
     eredmeny: list[str] = []
     for szo in lista:
         eredmeny.append(szo)
         if szo in POTTER_SZAVAK:
-            eredmeny.extend([szo] * (SULY - 1))
+            eredmeny.extend([szo] * (SULY_POTTER - 1))
+        elif szo in POTTER_NEVEK:
+            eredmeny.extend([szo] * (SULY_NEV - 1))
     return eredmeny
 
 
@@ -139,10 +163,6 @@ def savok(lista: list[str]) -> dict[str, list[str]]:
 
 
 def gyanus_maradvanyok(szoveg: str) -> list[str]:
-    """A javítás után maradt, valószínűleg szétszakadt összetett szavak.
-
-    Azokat a párokat adja vissza, ahol egy rövid szó után egy ismert
-    összetételi utótag áll — ezeket érdemes kézzel átnézni.
-    """
+    """A javítás után maradt, valószínűleg szétszakadt összetett szavak."""
     utotagok = r"(?:út|útra|ház|fal|víz|köz|fény|tér|járó|szalon|bolt|posta)"
     return re.findall(rf"\b[{BETU}]{{2,6}}\s+{utotagok}\b", szoveg.lower())
