@@ -13,7 +13,7 @@ def szotar(
     """A mentendő szótár összeállítása.
 
     A játék ezt a formátumot várja: a három sáv kulcsa (rovid, kozepes,
-    hosszu) plusz opcionális leíró mezők.
+    hosszu) plusz opcionális leíró mezők (pl. nevek, potter_szavak).
     """
     ki = {
         "forras": forras,
@@ -47,6 +47,6 @@ def statisztika(adat: dict) -> str:
     sorok = []
     for nev in ("rovid", "kozepes", "hosszu"):
         v = adat.get(nev, [])
-        minta = ", ".join(v[:6])
-        sorok.append(f"  {nev:8s} {len(v):4d}  {minta}")
-    return "\n".join(sorok) + "\n  (a darabszám a súlyozást is tartalmazza)"
+        sorok.append(f"  {nev:8s} {len(v):4d}  {', '.join(v[:6])}")
+    sorok.append("  (a darabszám a súlyozást is tartalmazza)")
+    return "\n".join(sorok)
