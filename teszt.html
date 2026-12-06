@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Szólista-teszt – Varázsvillantó</title>
+<style>
+  :root {
+    --bg: #1a1b26; --panel: #24283b; --line: #565f89;
+    --gold: #e0af68; --orange: #ff9e64; --blue: #7aa2f7;
+    --green: #9ece6a; --red: #f7768e; --text: #c0caf5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+    background: var(--bg); color: var(--text);
+    margin: 0; padding: 20px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { color: var(--orange); font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--line); font-size: 13px; margin: 0 0 18px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;
+    background: #1f2335; padding: 14px 16px; border-radius: 10px; margin-bottom: 18px;
+  }
+  label { color: var(--gold); font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+  select, input[type="number"] {
+    padding: 7px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--panel); color: #fff; font-size: 14px;
+  }
+  button {
+    background: var(--gold); color: var(--bg); border: none;
+    padding: 9px 18px; font-size: 14px; font-weight: bold;
+    border-radius: 6px; cursor: pointer;
+  }
+  button:hover { background: var(--orange); }
+  button.sec { background: var(--blue); }
+
+  .summary {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+  }
+  .chip {
+    background: #1f2335; border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font-size: 13px;
+  }
+  .chip b { color: var(--blue); }
+  .chip.nev { border-color: var(--gold); }
+  .chip.nev b { color: var(--gold); }
+
+  .list {
+    background: #16161e; border: 1px solid #2f3549; border-radius: 10px;
+    padding: 16px; display: flex; flex-wrap: wrap; gap: 7px;
+    min-height: 120px; align-content: flex-start;
+  }
+  .w {
+    display: inline-block; padding: 4px 9px; border-radius: 5px;
+    background: var(--panel); color: var(--text); font-size: 15px;
+    letter-spacing: .3px;
+  }
+  .w.nev { background: #3d3418; color: var(--gold); font-weight: bold; }
+  .w.potter { background: #2b3a2b; color: var(--green); }
+  .w.hosszu { font-size: 14px; }
+
+  .legend { font-size: 12px; color: var(--line); margin-top: 10px; }
+  .legend span { display: inline-block; margin-right: 16px; }
+  .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px;
+                vertical-align: middle; margin-right: 5px; }
+  #status { color: var(--red); font-size: 13px; min-height: 18px; margin-bottom: 10px; }
+  .tomb { margin-top: 22px; }
+  .tomb h2 { color: var(--blue); font-size: 17px; margin: 0 0 8px; }
+  .tomb .list { gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Szólista-teszt</h1>
+  <p class="sub">A szavak a <code>data/output/words.json</code>-ból jönnek. Semmi nem kerül mentésre, ez csak nézegető.</p>
+
+  <div class="controls">
+    <label>Sáv:
+      <select id="sav">
+        <option value="rovid" selected>Rövid (2–5 betű)</option>
+        <option value="kozepes">Közepes (6–8 betű)</option>
+        <option value="hosszu">Hosszú (9+ betű)</option>
+        <option value="vegyes">Vegyes (mind)</option>
+        <option value="nevek-csak">Csak a nevek</option>
+        <option value="potter-csak">Csak Potter-szavak</option>
+      </select>
+    </label>
+    <label>Darabszám:
+      <input type="number" id="darab" value="10" min="1" max="500" style="width: 80px;">
+    </label>
+    <button onclick="general()">Új lista</button>
+    <button class="sec" onclick="mindGeneral()">10 / 50 / 100 egymás alatt</button>
+  </div>
+
+  <div id="status"></div>
+  <div class="summary" id="summary"></div>
+
+  <div class="list" id="lista"></div>
+
+  <p class="legend">
+    <span><i class="sw" style="background:#3d3418"></i>név (súlyozott)</span>
+    <span><i class="sw" style="background:#2b3a2b"></i>Potter-szó (súlyozott)</span>
+    <span><i class="sw" style="background:#24283b"></i>közönséges szó</span>
+  </p>
+
+  <div class="tomb" id="tomb"></div>
+</div>
+
+<script>
+const WORDS_URL = "data/output/words.json";
+
+let d = null;             // a teljes words.json
+let nevek = new Set();
+let potter = new Set();
+
+async function betolt() {
+  try {
+    const res = await fetch(WORDS_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    d = await res.json();
+    nevek = new Set(d.nevek || []);
+    potter = new Set(d.potter_szavak || []);
+  } catch (e) {
+    document.getElementById("status").textContent =
+      "Nem sikerült betölteni a szólistát (" + WORDS_URL + "). Indítsd Live Serverrel.";
+    throw e;
+  }
+}
+
+function pool(sav) {
+  if (sav === "rovid" || sav === "kozepes" || sav === "hosszu") return d[sav] || [];
+  if (sav === "vegyes") return [...(d.rovid||[]), ...(d.kozepes||[]), ...(d.hosszu||[])];
+  if (sav === "nevek-csak") return (d.nevek || []).slice();
+  if (sav === "potter-csak") return (d.potter_szavak || []).slice();
+  return [];
+}
+
+function kever(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function osztaly(szo) {
+  if (nevek.has(szo)) return "w nev";
+  if (potter.has(szo)) return "w potter";
+  return "w";
+}
+
+function kiir(szavak, cel) {
+  cel.innerHTML = szavak.map(s =>
+    `<span class="${osztaly(s)}">${s}</span>`).join("");
+}
+
+function statisztika(szavak, cel) {
+  const n = szavak.filter(s => nevek.has(s)).length;
+  const p = szavak.filter(s => potter.has(s)).length;
+  const hossz = szavak.length
+    ? (szavak.reduce((a, s) => a + s.length, 0) / szavak.length).toFixed(1) : "0";
+  cel.innerHTML = `
+    <div class="chip">összesen <b>${szavak.length}</b></div>
+    <div class="chip nev">név <b>${n}</b> (${szavak.length ? Math.round(100*n/szavak.length) : 0}%)</div>
+    <div class="chip">Potter-szó <b>${p}</b></div>
+    <div class="chip">átlagos hossz <b>${hossz}</b></div>`;
+}
+
+function general() {
+  const sav = document.getElementById("sav").value;
+  const n = parseInt(document.getElementById("darab").value, 10) || 10;
+  let p = pool(sav);
+
+  if (!p.length) {
+    document.getElementById("status").textContent = "Ebben a sávban nincs szó.";
+    return;
+  }
+  document.getElementById("status").textContent = "";
+
+  // a súlyozást utánozzuk: ami többször van a sávban, nagyobb eséllyel kerül elő
+  const szavak = kever(p.slice()).slice(0, Math.min(n, p.length));
+  kiir(szavak, document.getElementById("lista"));
+  statisztika(szavak, document.getElementById("summary"));
+}
+
+function mindGeneral() {
+  const sav = document.getElementById("sav").value;
+  const p = pool(sav);
+  const tomb = document.getElementById("tomb");
+
+  if (!p.length) {
+    document.getElementById("status").textContent = "Ebben a sávban nincs szó.";
+    return;
+  }
+  document.getElementById("status").textContent = "";
+  document.getElementById("lista").innerHTML = "";
+  document.getElementById("summary").innerHTML = "";
+
+  tomb.innerHTML = [10, 50, 100].map(n => {
+    const szavak = kever(p.slice()).slice(0, Math.min(n, p.length));
+    const nev = szavak.filter(s => nevek.has(s)).length;
+    return `<h2>${n} feladat <span style="color:#565f89;font-weight:normal">
+      (ebből ${nev} név)</span></h2>
+      <div class="list">${szavak.map(s =>
+        `<span class="${osztaly(s)}">${s}</span>`).join("")}</div>`;
+  }).join("");
+}
+
+betolt().then(general).catch(() => {});
+</script>
+</body>
+</html>
