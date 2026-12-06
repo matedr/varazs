@@ -18,6 +18,7 @@ sys.path.insert(0, str(GYOKER))
 
 from src.load import forras_beolvas                       # noqa: E402
 from src.process import (                                 # noqa: E402
+    POTTER_NEVEK,
     POTTER_SZAVAK,
     fejezetcim_levagas,
     gyanus_maradvanyok,
@@ -50,10 +51,11 @@ def felepites(ut: Path, kezd: int | None, veg: int | None) -> dict:
         if cim not in lista:
             lista.append(cim)
 
-    # a Potter-szavak közül csak azok, amik tényleg előfordulnak
-    jelen = sorted(s for s in lista if s in POTTER_SZAVAK)
+    # a kiemelt szavak közül csak azok, amik tényleg előfordulnak
+    jelen_szavak = sorted(s for s in lista if s in POTTER_SZAVAK)
+    jelen_nevek = sorted(s for s in lista if s in POTTER_NEVEK)
 
-    # súlyozás: a kiemelt szavak többször szerepelnek a húzásnál
+    # súlyozás: tárgyi szavak és nevek, külön súllyal
     s = savok(sulyoz(lista))
 
     maradvany = gyanus_maradvanyok(tiszta)
@@ -68,7 +70,10 @@ def felepites(ut: Path, kezd: int | None, veg: int | None) -> dict:
         meta={
             "oldalak": [kezd, veg] if kezd else None,
             "fejezet_cim": FEJEZET_CIM,
-            "potter_szavak": jelen,
+            "potter_szavak": jelen_szavak,
+            # a nevek a megjelenítéshez kellenek: a játék nagy kezdőbetűvel
+            # mutatja őket, az összehasonlítás viszont kisbetűs marad
+            "nevek": jelen_nevek,
         },
     )
 
@@ -91,7 +96,8 @@ def main() -> int:
 
     ut = mentes(args.kimenet, adat)
     print(statisztika(adat))
-    print(f"Potter-szavak a fejezetben: {', '.join(adat['potter_szavak'])}")
+    print(f"Potter-szavak: {', '.join(adat['potter_szavak']) or '–'}")
+    print(f"Nevek: {', '.join(adat['nevek']) or '–'}")
     print(f"kész: {ut}")
     return 0
 
