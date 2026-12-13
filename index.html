@@ -202,6 +202,16 @@ const TULAJDON_MAX = 6;
 
 // Az azonnali ismétlés tiltása a súlyozott listáknál.
 const NEV_ISMETLES_TILT = true;
+
+// ===================== BEÉPÍTETT TESZT ====================================
+// Ha ez true, az oldal betöltéskor NEM indít játékot, hanem kiír egy
+// szósorozatot a beállított paraméterekkel. Kérdés nélkül, azonnal.
+// A sorozat a böngésző konzoljába és az oldalra is kerül.
+const TESZT_MODE   = false;      // true = teszt, false = rendes játék
+const TESZT_SAV    = "rovid";    // rovid | kozepes | hosszu | vegyes
+const TESZT_DARAB  = 100;         // hány szó legyen a sorozatban
+const TESZT_SEED   = 0;          // 0 = véletlen; más szám = ismételhető
+// ==========================================================================
 // ============================================================================
 
 let pool = {};
@@ -252,23 +262,66 @@ function megjelenites(szo) {
 // Az ékezetek eltüntetése: á→a, ő→o, ű→u. Az NFD szétszedi az ékezetes
 // betűket, a replace pedig eldobja a jelölést. Így a "rövıd–hosszú"
 // tévesztés kiderül.
-function ekezetNelkul(s) {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// A MEGENGEDETT tévesztések: csak a hosszú-rovid magánhangzópárok.
+// Az a/á, e/é NEM megengedett (az más szó), és a magánhangzó
+// kicserélése másik magánhangzóra sem.
+const EKEZET_PAROK = [
+  ["i", "í"], ["o", "ó"], ["ö", "ő"],
+  ["u", "ú"], ["ü", "ű"],
+];
+
+// Egy karaktert a párja felé képezünk le: mindig a RÖVID alakot adjuk
+// vissza. Így az i és az í ugyanarra a jelre kerül.
+const EKEZET_TERKEP = (() => {
+  const m = {};
+  for (const [rovid, hosszu] of EKEZET_PAROK) {
+    m[rovid] = rovid;
+    m[hosszu] = rovid;
+    m[rovid.toUpperCase()] = rovid;
+    m[hosszu.toUpperCase()] = rovid;
+  }
+  return m;
+})();
+
+// A szöveg normalizálása a megengedett párok szerint. Ami nincs a
+// térképben (a, á, e, é, mássalhangzók), az változatlan marad.
+function ekezetSemleges(s) {
+  let ki = "";
+  for (const ch of s) {
+    ki += (ch in EKEZET_TERKEP) ? EKEZET_TERKEP[ch] : ch;
+  }
+  return ki;
 }
 
-// 1 = teljesen helyes, 0.5 = csak ékezethiba (ha van legalább két
-// magánhangzó, hogy egy hibával ne lehessen mindent elrontani).
+// Hány helyen tér el a két szó CSAK a megengedett ékezetpárokban.
+// -1, ha a szavak hossza vagy a betűk máshol is eltérnek.
+function ekezetHibak(u, c) {
+  if (u.length !== c.length) return -1;
+  let db = 0;
+  for (let i = 0; i < u.length; i++) {
+    if (u[i] === c[i]) continue;
+    const a = EKEZET_TERKEP[u[i]];
+    const b = EKEZET_TERKEP[c[i]];
+    // mindkettő a térképben van, és ugyanarra a rövid alakra mutat
+    if (a !== undefined && b !== undefined && a === b) { db++; continue; }
+    return -1;
+  }
+  return db;
+}
+
+// 1 = teljesen helyes, 0.5 = pontosan EGY megengedett ékezettévesztés
+// (és legalább két magánhangzó van a szóban), 0 = egyéb hiba.
 function ertekel(userAnswer, currentWord) {
   const u = normalize(userAnswer);
   const c = normalize(currentWord);
 
   if (u === c) return 1;
 
-  if (u.length > 0 && ekezetNelkul(u) === ekezetNelkul(c)) {
-    const maganhangzok = (c.match(/[aáeéiíoóöőuúüű]/g) || []).length;
-    if (maganhangzok >= 2) return 0.5;
-  }
-  return 0;
+  const maganhangzok = (c.match(/[aáeéiíoóöőuúüű]/g) || []).length;
+  if (maganhangzok < 2) return 0;
+
+  const hibak = ekezetHibak(u, c);
+  return hibak === 1 ? 0.5 : 0;
 }
 
 function shuffle(a) {
@@ -624,8 +677,78 @@ document.addEventListener("keydown", (e) => {
   if (jatekban) { e.preventDefault(); quitGame(); }
 });
 
+// A tesztmód futása: betölti a szólistát, és kiír egy sorozatot.
+async function tesztFut() {
+  if (!TESZT_MODE) return;
+
+  if (TESZT_SEED) {
+    // egyszerű, ismételhető véletlen (mulberry32)
+    let a = TESZT_SEED >>> 0;
+    Math.random = function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const HATAR = { rovid: [2, 5], kozepes: [6, 8], hosszu: [9, 99], vegyes: [2, 99] };
+  const [also, felso] = HATAR[TESZT_SAV] || [2, 99];
+
+  const savLista = pickWords(TESZT_SAV, 9999);
+  const sorozat = [];
+  for (let i = 0; i < TESZT_DARAB; i++) {
+    sorozat.push(kovetkezoSzo(savLista, also, felso));
+  }
+
+  // konzolba: géppel olvashatóan
+  console.log("TESZT", TESZT_SAV, TESZT_DARAB, "db");
+  console.log(JSON.stringify(sorozat));
+  console.table(sorozat.map((s, i) => ({
+    sorszam: i + 1,
+    szo: megjelenites(s),
+    betu: s.length,
+    sáv: s.length <= 5 ? "rövid" : s.length <= 8 ? "közepes" : "hosszú",
+    forras: pool.nevek_fontos && pool.nevek_fontos.includes(s) ? "nevek_fontos"
+          : pool.jelen_tulajdon && pool.jelen_tulajdon.includes(s) ? "jelen_tulajdon"
+          : pool.jelen_koz && pool.jelen_koz.includes(s) ? "jelen_koz"
+          : "sáv",
+  })));
+
+  // az oldalra: a játéktér helyett egy egyszerű lista
+  document.getElementById("setup-area").style.display = "none";
+  const g = document.getElementById("game-area");
+  g.style.display = "flex";
+  document.getElementById("stats").style.display = "none";
+  document.getElementById("answer-input").style.display = "none";
+  document.getElementById("next-btn").style.display = "none";
+  document.getElementById("restart-btn").style.display = "none";
+  document.getElementById("quit-btn").style.display = "none";
+
+  flashBox.style.fontSize = "18px";
+  flashBox.style.height = "auto";
+  flashBox.style.padding = "16px";
+  flashBox.style.letterSpacing = "0";
+  flashBox.style.textAlign = "left";
+  flashBox.style.color = "#c0caf5";
+  flashBox.textContent = "";
+  feedbackEl.textContent = "";
+
+  const ol = document.createElement("ol");
+  ol.style.margin = "0";
+  ol.style.paddingLeft = "26px";
+  ol.style.textAlign = "left";
+  for (const s of sorozat) {
+    const li = document.createElement("li");
+    li.textContent = megjelenites(s) + "  (" + s.length + " betű)";
+    li.style.marginBottom = "3px";
+    ol.appendChild(li);
+  }
+  flashBox.appendChild(ol);
+}
+
 renderHistory();
-loadWords().catch(() => {});
+loadWords().then(tesztFut).catch(() => {});
 </script>
 </body>
 </html>
