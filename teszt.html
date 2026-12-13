@@ -83,8 +83,9 @@
         <option value="kozepes">Közepes (6–8 betű)</option>
         <option value="hosszu">Hosszú (9+ betű)</option>
         <option value="vegyes">Vegyes (mind)</option>
-        <option value="nevek-csak">Csak a nevek</option>
-        <option value="potter-csak">Csak Potter-szavak</option>
+        <option value="nevek-csak">Csak a nevek (nevek_fontos)</option>
+        <option value="tulajdon-csak">Csak tulajdonnevek (jelen_tulajdon)</option>
+        <option value="koz-csak">Csak közszavak (jelen_koz)</option>
       </select>
     </label>
     <label>Darabszám:
@@ -100,8 +101,8 @@
   <div class="list" id="lista"></div>
 
   <p class="legend">
-    <span><i class="sw" style="background:#3d3418"></i>név (súlyozott)</span>
-    <span><i class="sw" style="background:#2b3a2b"></i>Potter-szó (súlyozott)</span>
+    <span><i class="sw" style="background:#3d3418"></i>név / tulajdonnév</span>
+    <span><i class="sw" style="background:#2b3a2b"></i>közszó (jelen_koz)</span>
     <span><i class="sw" style="background:#24283b"></i>közönséges szó</span>
   </p>
 
@@ -112,16 +113,16 @@
 const WORDS_URL = "data/output/words.json";
 
 let d = null;             // a teljes words.json
-let nevek = new Set();
-let potter = new Set();
+let nevek = new Set();     // nevek_fontos + jelen_tulajdon (nagybetűvel)
+let koz = new Set();       // jelen_koz
 
 async function betolt() {
   try {
     const res = await fetch(WORDS_URL, { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     d = await res.json();
-    nevek = new Set(d.nevek || []);
-    potter = new Set(d.potter_szavak || []);
+    nevek = new Set([...(d.nevek_fontos || []), ...(d.jelen_tulajdon || [])]);
+    koz = new Set(d.jelen_koz || []);
   } catch (e) {
     document.getElementById("status").textContent =
       "Nem sikerült betölteni a szólistát (" + WORDS_URL + "). Indítsd Live Serverrel.";
@@ -132,8 +133,9 @@ async function betolt() {
 function pool(sav) {
   if (sav === "rovid" || sav === "kozepes" || sav === "hosszu") return d[sav] || [];
   if (sav === "vegyes") return [...(d.rovid||[]), ...(d.kozepes||[]), ...(d.hosszu||[])];
-  if (sav === "nevek-csak") return (d.nevek || []).slice();
-  if (sav === "potter-csak") return (d.potter_szavak || []).slice();
+  if (sav === "nevek-csak") return (d.nevek_fontos || []).slice();
+  if (sav === "tulajdon-csak") return (d.jelen_tulajdon || []).slice();
+  if (sav === "koz-csak") return (d.jelen_koz || []).slice();
   return [];
 }
 
@@ -147,7 +149,7 @@ function kever(a) {
 
 function osztaly(szo) {
   if (nevek.has(szo)) return "w nev";
-  if (potter.has(szo)) return "w potter";
+  if (koz.has(szo)) return "w potter";
   return "w";
 }
 
@@ -158,13 +160,13 @@ function kiir(szavak, cel) {
 
 function statisztika(szavak, cel) {
   const n = szavak.filter(s => nevek.has(s)).length;
-  const p = szavak.filter(s => potter.has(s)).length;
+  const p = szavak.filter(s => koz.has(s)).length;
   const hossz = szavak.length
     ? (szavak.reduce((a, s) => a + s.length, 0) / szavak.length).toFixed(1) : "0";
   cel.innerHTML = `
     <div class="chip">összesen <b>${szavak.length}</b></div>
-    <div class="chip nev">név <b>${n}</b> (${szavak.length ? Math.round(100*n/szavak.length) : 0}%)</div>
-    <div class="chip">Potter-szó <b>${p}</b></div>
+    <div class="chip nev">név / tulajdon <b>${n}</b> (${szavak.length ? Math.round(100*n/szavak.length) : 0}%)</div>
+    <div class="chip">közszó <b>${p}</b></div>
     <div class="chip">átlagos hossz <b>${hossz}</b></div>`;
 }
 

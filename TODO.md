@@ -22,12 +22,13 @@
 ## Hibák
 
 - [x] Hibás szó esetén a helyes csak nagyon rövid ideig látszik
-- [ ] Hibás szó esetén a helyes már elég hosszú ideig látszik, de elolvasása után nem enged tovább
+- [ ] Hibás szó esetén a helyes már elég hosszú ideig látszik, de elolvasása(?) után nem enged tovább
 - [x] Egy elhibázott ékezet: csak fele pont?
 - [x] Az eredményeket kétszer írja ki
 - [ ] Több Potter-es szó (a súly növelése? bővítés rövid szavakkal is, ha találtatik?)
 - [ ] A Vége alatt ottmarad az utolsó beírt szó
 - [ ] "percyre", "arthur"
+- [ ] Magánhangzó tévesztés: csak az i←→í, o←→ó, ö←→ő, u←→ú, ü←→ű cserék és nagybetűs párjaik megengedettek
 
 ## Ötletek
 

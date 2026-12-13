@@ -15,6 +15,7 @@ books/
 
 # Futasi eredmenyek – kizarva, DE a jatek bemenete marad
 data/output/*
+!data/szavak.json
 !data/output/words.json
 
 # Naplok (fajl es mappa)

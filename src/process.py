@@ -6,7 +6,9 @@ szólista nem létező szavakat tartalmazna.
 """
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 # A magyar ábécé betűi — az ékezetesek is szó alkotórészének számítanak,
 # így a "varázsló" egy szó marad, nem esik ketté.
@@ -20,8 +22,7 @@ MAGANHANGZO = set("aáeéiíoóöőuúüű")
 # --- PDF-kinyerési hibák javítása -------------------------------------------
 # A PDF a karaktereket pozíció szerint rakja le, ezért időnként extra
 # szóköz kerül egy összetett szó belsejébe. Bal oldal: ahogy a PDF-ben
-# van. Jobb oldal: a helyes alak. Ez CSAK gépi hibajavítás — a könyv
-# saját szóhasználatát nem érinti.
+# van. Jobb oldal: a helyes alak. Ez CSAK gépi hibajavítás.
 SZOKOZ_HIBAK: dict[str, str] = {
     # ide kerülnek a PDF-ből kinyert hibás alakok, ha előkerülnek
 }
@@ -29,45 +30,18 @@ SZOKOZ_HIBAK: dict[str, str] = {
 # --- könyv-specifikus szócserék ---------------------------------------------
 # Ami nem PDF-hiba, hanem a szöveg sajátossága (fordítói szójáték,
 # következetesen használt alak). Külön tábla, mert könyvenként eltér.
-KONYV_CSEREK: dict[str, str] = {
-    # 3. könyv: az "Abszol út" kocsmanév az Absolut vodka paródiája,
-    # a 3. könyv szövegében "abszolút" alakban áll.
-    "abszolút": "abszol út",
-}
+#
+# SZÁNDÉKOSAN ÜRES: az "abszolút" -> "abszol út" csere szétszakította a
+# szót (abszol + út külön került a listába), mert a szó-kinyerés a
+# cserét követi. A szöveg helyességét nem javítjuk — a helyesírási
+# gyanút a gyanus_maradvanyok() jelzi, azt kézzel nézzük át.
+KONYV_CSEREK: dict[str, str] = {}
 
-# Csak a fejezet megjelölése esik ki — a fejezetCÍM szavai nem,
-# azokat inkább súlyozzuk.
+# Csak a fejezet megjelölése esik ki — a fejezetCÍM szavai nem.
 ZAJ = {
     "negyedik", "fejezet",
     "oldal", "kötet", "kiadás",
 }
-
-# Jellegzetesen varázsvilági (tárgyi) szavak — nagyobb súllyal.
-POTTER_SZAVAK = {
-    "varázspálca", "varázsló", "varázslat", "boszorkány", "mugli",
-    "seprű", "üst", "pergamen", "lúdtoll", "tinta", "bagoly",
-    "talár", "roxfort", "roxmorts", "griffendél", "mardekár",
-    "hugrabug", "hollóhát", "kviddics", "cikesz", "galleon",
-    "sarló", "knút", "varázsige", "bűbáj", "foltozott", "üstökös",
-}
-
-# Szereplőnevek — kisebb súllyal, de gyakrabban elő, hogy kedvet adjanak.
-# A halmaz kisbetűs, mert a szólista is kisbetűs; a deklarációt a
-# .lower() végzi, ezért Nagybetűvel írhatók a könnyebb olvashatóságért.
-POTTER_NEVEK = {s.lower() for s in {
-    "Harry", "Harrynek", "Harrynél", "Harryt", "Harryért", "Harryre",
-    "Harryvel", "Harrytől", "Harryben", "Harryhez", "Harryból", "Harryról",
-    "Ron", "Ronnak", "Ront", "Ronnal", "Ronnál", "Ronért", "Ronhoz",
-    "Rontól", "Ronról",
-    "Hermione", "Hermionét", "Hermionénak", "Hermionéval", "Hermionénál",
-    "Hermionéért", "Hermionétól", "Hermionéról",
-    "Hagrid", "Hagridot", "Hagridnak", "Hagriddal", "Hagridnál",
-    "Hagridért", "Hagridtól", "Hagridról",
-}}
-
-# Két súly: a tárgyi szavak erősebben, a nevek gyengébben.
-SULY_POTTER = 4
-SULY_NEV = 2
 
 # A sávok alsó/felső korlátai betűszámban.
 SAV_HATAROK = {
@@ -75,6 +49,27 @@ SAV_HATAROK = {
     "kozepes": (6, 8),
     "hosszu": (9, 99),
 }
+
+# A fix szólista helye a projekthez képest (data/szavak.json).
+ALAP_SZAVAK = Path(__file__).resolve().parent.parent / "data" / "szavak.json"
+
+
+def fix_listak(ut: str | Path | None = None) -> dict[str, list[str]]:
+    """A fix szólista betöltése (nevek_fontos, szavak_tulajdon, szavak_koz).
+
+    A fájl kézzel szerkesztett, fejezetenként bővül. A listákban
+    Nagybetű is lehet (nevek), ezért itt kisbetűsítünk — a szólista
+    ugyanis végig kisbetűs.
+    """
+    ut = Path(ut) if ut else ALAP_SZAVAK
+    if not ut.exists():
+        return {"nevek_fontos": [], "szavak_tulajdon": [], "szavak_koz": []}
+
+    adat = json.loads(ut.read_text(encoding="utf-8"))
+    return {
+        nev: sorted({s.lower() for s in adat.get(nev, [])})
+        for nev in ("nevek_fontos", "szavak_tulajdon", "szavak_koz")
+    }
 
 
 def _csere(szoveg: str, tabla: dict[str, str]) -> str:
@@ -131,16 +126,21 @@ def szavak(szoveg: str, egyedi: bool = True) -> list[str]:
     return eredmeny
 
 
-def sulyoz(lista: list[str]) -> list[str]:
-    """A kiemelt szavak többszörözése: tárgyi szavak erősebben, nevek gyengébben."""
-    eredmeny: list[str] = []
-    for szo in lista:
-        eredmeny.append(szo)
-        if szo in POTTER_SZAVAK:
-            eredmeny.extend([szo] * (SULY_POTTER - 1))
-        elif szo in POTTER_NEVEK:
-            eredmeny.extend([szo] * (SULY_NEV - 1))
-    return eredmeny
+def jelenlevok(
+    lista: list[str],
+    keszlet: set[str],
+    max_hossz: int | None = None,
+) -> list[str]:
+    """A listából azok, amik TÉNYLEG előfordulnak az adott szövegben.
+
+    max_hossz: a szó betűhosszának felső korlátja. A jelen_tulajdon
+    listánál a rövid sávba beengedjük a 6 betűsöket is, mert a nevek
+    és a helyszínek java 6 betű.
+    """
+    talalat = sorted({s.lower() for s in lista} & keszlet)
+    if max_hossz is not None:
+        talalat = [s for s in talalat if len(s) <= max_hossz]
+    return talalat
 
 
 def savba(szo: str) -> str | None:
@@ -153,13 +153,22 @@ def savba(szo: str) -> str | None:
 
 
 def savok(lista: list[str]) -> dict[str, list[str]]:
-    """A szólista szétosztása rövid / közepes / hosszú sávra."""
+    """A szólista szétosztása rövid / közepes / hosszú sávra.
+
+    Az egyedi szavak kerülnek a sávokba — a súlyozást már a játék
+    végzi (valószínűségekkel), ezért a lista itt nem ismétlődik.
+    """
     eredmeny: dict[str, list[str]] = {nev: [] for nev in SAV_HATAROK}
-    for szo in lista:
+    for szo in sorted(set(lista)):
         nev = savba(szo)
         if nev:
             eredmeny[nev].append(szo)
     return eredmeny
+
+
+def sav_hatar(szo: str) -> tuple[str, int]:
+    """Egy szó sávja és betűhossza — a játék súlyozásához."""
+    return savba(szo) or "hosszu", len(szo)
 
 
 def gyanus_maradvanyok(szoveg: str) -> list[str]:
