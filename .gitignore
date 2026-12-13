@@ -13,6 +13,9 @@ venv/
 data/input/
 books/
 
+teszt/
+kepek/
+
 # Futasi eredmenyek – kizarva, DE a jatek bemenete marad
 data/output/*
 !data/szavak.json
