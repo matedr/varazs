@@ -126,20 +126,20 @@
 <body>
 <div class="container">
   <h1>⚡ Varázsvillantó ⚡</h1>
-  <p class="sub">A szó felvillan, majd eltűnik. Írd be minél gyorsabban, mit láttál!</p>
+  <p class="sub">A szó felvillan, majd eltűnik. Írd be minél gyorsabban, amit láttál!</p>
 
   <div id="setup-area">
     <div class="controls">
-      <label>Játékos neve:
+      <label>Játékos:
         <input type="text" id="player-name" placeholder="pl. Dávid" style="width: 140px;" maxlength="20">
       </label>
       <label title="Mennyi ideig látszik a szó. A seprűnév csak a szint neve.">Villantás ideje (seprű):
         <select id="flash-duration">
-          <option value="2000">2,0 mp – Jólsep-R 11</option>
-          <option value="1500">1,5 mp – Kométa 260</option>
-          <option value="1000" selected>1,0 mp – Nimbus 2002</option>
-          <option value="600">0,6 mp – Nimbus 2001</option>
-          <option value="350">0,35 mp – Tűzvillám</option>
+          <option value="2000">Kométa (2 mp)</option>
+          <option value="1500">Jólsep-R (1,5 mp)</option>
+          <option value="1000" selected>Meteor (1 mp)</option>
+          <option value="600">Nimbusz (0,6 mp)</option>
+          <option value="350">Tűzvillám (0,35 mp)</option>
         </select>
       </label>
       <label title="Milyen hosszú szavak jöjjenek. A gyereknév csak a szint neve.">Szavak hossza (gyerek):
@@ -147,19 +147,19 @@
           <option value="rovid" selected>Ron – rövid (2–5 betű)</option>
           <option value="kozepes">Harry – közepes (6–8 betű)</option>
           <option value="hosszu">Longbottom – hosszú (9+ betű)</option>
-          <option value="vegyes">Vegyes (mind)</option>
+          <option value="vegyes">Vegyes – (akárhány betű)</option>
         </select>
       </label>
-      <label>Körök száma:
-        <input type="number" id="round-count" value="10" min="5" max="50" style="width: 70px;">
+      <label>Szavak száma:
+        <input type="number" id="round-count" value="10" min="5" max="50" style="width: 75px;">
       </label>
     </div>
     <div id="status"></div>
     <button onclick="startGame()">Játék indítása</button>
-    <div class="hint">A szólista a 4. fejezetből (A Foltozott Üst) készült.</div>
+    <div class="hint">Szavak a 4. fejezetből. (A Foltozott Üst)</div>
 
     <details class="history" id="history-box">
-      <summary>Korábbi játékok</summary>
+      <summary>Korábbi eredmények</summary>
       <div id="history-body"></div>
     </details>
   </div>
@@ -174,11 +174,11 @@
     <input type="text" id="answer-input" placeholder="Írd be a szót..." autocomplete="off" autocapitalize="off" disabled>
     <div id="feedback"></div>
     <div class="row">
-      <button id="next-btn" onclick="checkAnswer()" style="display:none;">Ellenőrzés (Enter)</button>
+      <button id="next-btn" onclick="checkAnswer()" style="display:none;">Kész (Enter)</button>
       <button id="restart-btn" class="secondary" onclick="resetGame()" style="display:none;">Új játék</button>
-      <button id="quit-btn" class="small quit" onclick="quitGame()" style="display:none;">Vissza</button>
+      <button id="quit-btn" class="small quit" onclick="quitGame()" style="display:none;">Vissza (Esc)</button>
     </div>
-    <div class="hint">A kis- és nagybetű nem számít — az ékezetek igen.</div>
+    <div class="hint">A kis- és nagybetű nem számít — az ékezet igen.</div>
   </div>
 </div>
 
